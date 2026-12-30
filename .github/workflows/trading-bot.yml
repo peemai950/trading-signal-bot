@@ -1,0 +1,60 @@
+name: M15 Trading Signal Bot
+
+on:
+  schedule:
+    # รันอัตโนมัติทุก 15 นาที ตลอด 24 ชั่วโมง (UTC)
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'เลือกโหมดการทำงาน'
+        required: true
+        default: 'scan'
+        type: choice
+        options:
+          - scan
+          - test-telegram
+          - send-status
+          - backtest
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore alert cooldown state
+        uses: actions/cache@v4
+        with:
+          path: .bot_state.json
+          key: bot-state-${{ github.run_id }}
+          restore-keys: |
+            bot-state-
+
+      - name: Run M15 Signal Bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,EURUSD,GBPUSD,USDJPY,BTCUSD' }}
+          MIN_SCORE: ${{ vars.MIN_SCORE || '85' }}
+          COOLDOWN_MINUTES: ${{ vars.COOLDOWN_MINUTES || '60' }}
+        run: |
+          MODE="${{ github.event.inputs.mode || 'scan' }}"
+          if [ "$MODE" = "test-telegram" ]; then
+            python3 main.py --test-telegram
+          elif [ "$MODE" = "send-status" ]; then
+            python3 main.py --send-status
+          elif [ "$MODE" = "backtest" ]; then
+            python3 main.py --backtest --range 1mo
+          else
+            python3 main.py
+          fi
