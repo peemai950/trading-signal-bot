@@ -2,8 +2,8 @@ name: M15 Trading Signal Bot
 
 on:
   schedule:
-    # รันอัตโนมัติทุก 15 นาที ตลอด 24 ชั่วโมง (UTC)
-    - cron: '*/15 * * * *'
+    # รันอัตโนมัติหลังแท่ง M15 ปิด 2 นาที (:02, :17, :32, :47) หลบช่วงพีคของ GitHub
+    - cron: '2,17,32,47 * * * *'
   workflow_dispatch:
     inputs:
       mode:
