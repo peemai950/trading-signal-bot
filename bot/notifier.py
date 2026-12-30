@@ -19,18 +19,36 @@ def _fmt(val: float, decimals: int) -> str:
     return f"{val:.{decimals}f}"
 
 
+THAI_ASSET_NAMES = {
+    "XAUUSD": "ทองคำ XAUUSD",
+    "BTCUSD": "บิตคอยน์ BTCUSD",
+    "ETHUSD": "อีเธอเรียม ETHUSD",
+    "GBPUSD": "GBPUSD",
+    "EURUSD": "EURUSD",
+    "USDJPY": "USDJPY",
+}
+
+
 def format_signal_message(sig: TradeSignal) -> str:
-    """Format a TradeSignal into a short, mobile-friendly Telegram message (HTML)."""
-    badge = "🟢" if sig.direction == "BUY" else "🔴"
+    """Format a TradeSignal into a clean, easy-to-read 6-line Thai Telegram card (HTML)."""
+    if sig.direction == "BUY":
+        badge = "🟢"
+        action_th = "ซื้อ (BUY)"
+    else:
+        badge = "🔴"
+        action_th = "ขาย (SELL)"
+
+    asset_label = THAI_ASSET_NAMES.get(sig.symbol, sig.symbol)
     d = sig.decimals
     entry_zone = f"{_fmt(sig.entry_start, d)} - {_fmt(sig.entry_end, d)}"
 
     return (
-        f"{badge} <b>{sig.symbol} {sig.direction}</b> <code>{entry_zone}</code>\n\n"
-        f"SL <code>{_fmt(sig.sl, d)}</code>\n\n"
-        f"TP1 <code>{_fmt(sig.tp1, d)}</code>\n"
-        f"TP2 <code>{_fmt(sig.tp2, d)}</code>\n\n"
-        f"⭐ {sig.score}/100 | {sig.timeframe}"
+        f"{badge} <b>{action_th} {asset_label} · {sig.timeframe}</b>\n"
+        f"📍 โซนเข้า: <code>{entry_zone}</code>\n"
+        f"🛑 ตัดขาดทุน (SL): <code>{_fmt(sig.sl, d)}</code>\n"
+        f"🎯 เป้า 1 (TP1): <code>{_fmt(sig.tp1, d)}</code>\n"
+        f"🎯 เป้า 2 (TP2): <code>{_fmt(sig.tp2, d)}</code>\n"
+        f"⭐ ความมั่นใจ: {sig.score}/100"
     )
 
 

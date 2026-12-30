@@ -90,11 +90,12 @@ class TestTradingBot(unittest.TestCase):
         self.assertGreater(sig.tp2, sig.tp1)
 
         msg = format_signal_message(sig)
-        self.assertIn("XAUUSD BUY", msg)
-        self.assertIn("SL <code>", msg)
-        self.assertIn("TP1 <code>", msg)
-        self.assertIn("TP2 <code>", msg)
-        self.assertIn("| M15", msg)
+        self.assertIn("ซื้อ (BUY) ทองคำ XAUUSD · M15", msg)
+        self.assertIn("โซนเข้า:", msg)
+        self.assertIn("ตัดขาดทุน (SL):", msg)
+        self.assertIn("เป้า 1 (TP1):", msg)
+        self.assertIn("เป้า 2 (TP2):", msg)
+        self.assertIn("ความมั่นใจ:", msg)
 
     def test_cooldown_prevents_duplicates(self) -> None:
         candles = _build_uptrend_pullback_candles()
