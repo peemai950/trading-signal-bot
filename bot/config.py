@@ -96,11 +96,11 @@ class BotSettings:
 
 def load_settings(dry_run_override: bool = False) -> BotSettings:
     """Load settings from environment variables with sensible defaults."""
-    raw_symbols = os.getenv("WATCHLIST", "XAUUSD,EURUSD,GBPUSD,USDJPY,BTCUSD").strip()
+    raw_symbols = os.getenv("WATCHLIST", "XAUUSD,GBPUSD,BTCUSD").strip()
     symbols = [s.strip().upper() for s in raw_symbols.split(",") if s.strip()]
     valid_symbols = [s for s in symbols if s in DEFAULT_ASSETS]
     if not valid_symbols:
-        valid_symbols = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD"]
+        valid_symbols = ["XAUUSD", "GBPUSD", "BTCUSD"]
 
     return BotSettings(
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),

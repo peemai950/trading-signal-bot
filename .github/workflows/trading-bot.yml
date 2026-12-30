@@ -44,7 +44,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
-          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,EURUSD,GBPUSD,USDJPY,BTCUSD' }}
+          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,GBPUSD,BTCUSD' }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '85' }}
           COOLDOWN_MINUTES: ${{ vars.COOLDOWN_MINUTES || '60' }}
         run: |
