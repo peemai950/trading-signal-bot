@@ -20,31 +20,17 @@ def _fmt(val: float, decimals: int) -> str:
 
 
 def format_signal_message(sig: TradeSignal) -> str:
-    """Format a TradeSignal into a clean Thai Telegram message (HTML parse mode)."""
+    """Format a TradeSignal into a short, mobile-friendly Telegram message (HTML)."""
     badge = "🟢" if sig.direction == "BUY" else "🔴"
     d = sig.decimals
-    dt_bkk = datetime.fromtimestamp(sig.candle_timestamp, tz=BANGKOK_TZ).strftime(
-        "%Y-%m-%d %H:%M"
-    )
-    reasons_text = "\n".join(f"• {r}" for r in sig.reasons)
-
-    # Compact headline similar to popular Gold signal groups (e.g. XAUUSD BUY 3614-3609)
     entry_zone = f"{_fmt(sig.entry_start, d)} - {_fmt(sig.entry_end, d)}"
 
     return (
-        f"{badge} <b>{sig.display_name} — {sig.direction} [{sig.timeframe}]</b>\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"📍 <b>Entry:</b> <code>{entry_zone}</code>\n"
-        f"🛑 <b>SL:</b> <code>{_fmt(sig.sl, d)}</code>\n"
-        f"🎯 <b>TP1:</b> <code>{_fmt(sig.tp1, d)}</code> (RR 1:1.5)\n"
-        f"🎯 <b>TP2:</b> <code>{_fmt(sig.tp2, d)}</code> (RR 1:2.5)\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"⭐ <b>ความมั่นใจ:</b> {sig.score}/100  |  RSI: {sig.rsi_value:.1f}\n"
-        f"📊 <b>เหตุผล:</b>\n"
-        f"{reasons_text}\n\n"
-        f"🕒 แท่งเทียนปิด: {dt_bkk} น. (เวลาไทย)\n"
-        f"📡 แหล่งราคา: {sig.source}\n"
-        f"⚠️ <i>สัญญาณทางเทคนิคเพื่อช่วยตัดสินใจ โปรดตั้ง SL และคุมความเสี่ยง (MM) ทุกครั้ง</i>"
+        f"{badge} <b>{sig.symbol} {sig.direction}</b> <code>{entry_zone}</code>\n\n"
+        f"SL <code>{_fmt(sig.sl, d)}</code>\n\n"
+        f"TP1 <code>{_fmt(sig.tp1, d)}</code>\n"
+        f"TP2 <code>{_fmt(sig.tp2, d)}</code>\n\n"
+        f"⭐ {sig.score}/100 | {sig.timeframe}"
     )
 
 
