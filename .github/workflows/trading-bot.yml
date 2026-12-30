@@ -9,11 +9,12 @@ on:
       mode:
         description: 'เลือกโหมดการทำงาน'
         required: true
-        default: 'scan'
+        default: '5h-live'
         type: choice
         options:
-          - scan
+          - 5h-live
           - m5-loop
+          - scan
           - test-telegram
           - send-status
           - backtest
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 345
 
     steps:
       - name: Checkout repository
@@ -66,6 +67,14 @@ jobs:
               echo "=== M5 Scan Round $round/3 ($(date -u '+%H:%M:%S UTC')) ==="
               python3 main.py || true
               if [ "$round" -lt 3 ]; then
+                sleep 300
+              fi
+            done
+          elif [ "$MODE" = "5h-live" ]; then
+            for round in $(seq 1 64); do
+              echo "=== M5 Live Round $round/64 ($(date -u '+%H:%M:%S UTC')) ==="
+              python3 main.py || true
+              if [ "$round" -lt 64 ]; then
                 sleep 300
               fi
             done
