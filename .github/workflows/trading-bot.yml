@@ -1,9 +1,9 @@
-name: M15 Trading Signal Bot
+name: M5 Trading Signal Bot
 
 on:
   schedule:
-    # รันอัตโนมัติหลังแท่ง M15 ปิด 2 นาที (:02, :17, :32, :47) หลบช่วงพีคของ GitHub
-    - cron: '2,17,32,47 * * * *'
+    # รันอัตโนมัติหลังแท่ง M5 ปิด 1 นาที (:01, :06, :11, ..., :56) หลบช่วงพีค
+    - cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -39,14 +39,15 @@ jobs:
           restore-keys: |
             bot-state-
 
-      - name: Run M15 Signal Bot
+      - name: Run M5 Signal Bot
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
-          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,GBPUSD,BTCUSD' }}
+          TIMEFRAME: ${{ vars.TIMEFRAME || 'M5' }}
+          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,BTCUSD' }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '85' }}
-          COOLDOWN_MINUTES: ${{ vars.COOLDOWN_MINUTES || '60' }}
+          COOLDOWN_MINUTES: ${{ vars.COOLDOWN_MINUTES || '30' }}
         run: |
           MODE="${{ github.event.inputs.mode || 'scan' }}"
           if [ "$MODE" = "test-telegram" ]; then

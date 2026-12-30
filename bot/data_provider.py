@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
-from bot.config import AssetConfig
+from bot.config import AssetConfig, get_timeframe_spec
 
 
 @dataclass(frozen=True)
@@ -53,18 +53,20 @@ def _http_get_json(url: str, timeout: int = 15, retries: int = 2) -> dict:
     raise MarketDataError(f"Failed to fetch {url}: {last_err}")
 
 
-def _drop_forming_candle(candles: List[Candle]) -> List[Candle]:
-    """Drop the latest candle if still actively forming (< 14 min old) to avoid repainting."""
+def _drop_forming_candle(candles: List[Candle], bar_minutes: int) -> List[Candle]:
+    """Drop the latest candle if still actively forming to avoid repainting."""
     now_ts = int(time.time())
-    if candles and (now_ts - candles[-1].timestamp) < 14 * 60:
+    closed_threshold_sec = max(60, (bar_minutes - 1) * 60)
+    if candles and (now_ts - candles[-1].timestamp) < closed_threshold_sec:
         return candles[:-1]
     return candles
 
 
-def fetch_kraken_m15(pair: str) -> List[Candle]:
-    """Fetch up to 720 M15 candles from Kraken Public API (free, zero API key, global)."""
+def fetch_kraken(pair: str, timeframe: str = "M5") -> List[Candle]:
+    """Fetch up to 720 candles from Kraken Public API (free, zero API key, global)."""
+    spec = get_timeframe_spec(timeframe)
     encoded = urllib.parse.quote(pair, safe="")
-    url = f"https://api.kraken.com/0/public/OHLC?pair={encoded}&interval=15"
+    url = f"https://api.kraken.com/0/public/OHLC?pair={encoded}&interval={spec.kraken_interval}"
     payload = _http_get_json(url)
     errors = payload.get("error") or []
     if errors:
@@ -91,15 +93,19 @@ def fetch_kraken_m15(pair: str) -> List[Candle]:
                 volume=float(row[6]),
             )
         )
-    return _drop_forming_candle(candles)
+    return _drop_forming_candle(candles, spec.minutes)
 
 
-def fetch_yahoo_m15(symbol: str, range_period: str = "5d") -> List[Candle]:
-    """Fetch 15-minute candles from Yahoo Finance chart API (free, supports up to 60d)."""
+def fetch_yahoo(symbol: str, timeframe: str = "M5", range_period: str = "5d") -> List[Candle]:
+    """Fetch candles from Yahoo Finance chart API (free, supports up to 60d)."""
+    spec = get_timeframe_spec(timeframe)
     encoded = urllib.parse.quote(symbol, safe="")
     last_err: Optional[Exception] = None
     for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
-        url = f"https://{host}/v8/finance/chart/{encoded}?interval=15m&range={range_period}"
+        url = (
+            f"https://{host}/v8/finance/chart/{encoded}"
+            f"?interval={spec.yahoo_interval}&range={range_period}"
+        )
         try:
             payload = _http_get_json(url, retries=1)
             break
@@ -145,15 +151,21 @@ def fetch_yahoo_m15(symbol: str, range_period: str = "5d") -> List[Candle]:
             )
         )
 
-    return _drop_forming_candle(candles)
+    return _drop_forming_candle(candles, spec.minutes)
 
 
-def fetch_twelvedata_m15(symbol: str, api_key: str, outputsize: int = 260) -> List[Candle]:
-    """Fetch 15-minute candles from Twelve Data API (exact Spot XAU/USD)."""
+def fetch_twelvedata(
+    symbol: str,
+    api_key: str,
+    timeframe: str = "M5",
+    outputsize: int = 260,
+) -> List[Candle]:
+    """Fetch candles from Twelve Data API (exact Spot XAU/USD)."""
+    spec = get_timeframe_spec(timeframe)
     params = urllib.parse.urlencode(
         {
             "symbol": symbol,
-            "interval": "15min",
+            "interval": spec.twelvedata_interval,
             "outputsize": str(outputsize),
             "timezone": "UTC",
             "apikey": api_key,
@@ -186,50 +198,44 @@ def fetch_twelvedata_m15(symbol: str, api_key: str, outputsize: int = 260) -> Li
             )
         )
 
-    return _drop_forming_candle(candles)
+    return _drop_forming_candle(candles, spec.minutes)
 
 
 def fetch_candles(
     asset: AssetConfig,
     twelvedata_api_key: str = "",
+    timeframe: str = "M5",
     range_period: str = "5d",
 ) -> Tuple[List[Candle], str]:
-    """Fetch M15 candles with automatic multi-provider resilience.
-
-    Order:
-    1. Twelve Data (if API key provided and range <= 7d) -> exact Spot XAU/USD
-    2. Yahoo Finance (when extended history like 1mo/60d is requested for backtest)
-    3. Kraken Public API (primary zero-key live source: 720 M15 candles, no 429s)
-    4. Yahoo Finance (fallback if Kraken fails)
-    """
+    """Fetch OHLCV candles for the requested timeframe with automatic fallback."""
     errors: List[str] = []
 
     if twelvedata_api_key and range_period in ("5d", "7d"):
         try:
-            candles = fetch_twelvedata_m15(asset.twelvedata_symbol, twelvedata_api_key)
+            candles = fetch_twelvedata(asset.twelvedata_symbol, twelvedata_api_key, timeframe)
             return candles, f"TwelveData ({asset.twelvedata_symbol})"
         except MarketDataError as exc:
             errors.append(str(exc))
 
-    # For long backtests (1mo / 60d), prefer Yahoo first since Kraken caps at ~7.5 days (720 bars)
+    # For long backtests (1mo / 60d), prefer Yahoo first since Kraken caps at 720 bars
     if range_period not in ("5d", "7d"):
         try:
             time.sleep(0.4)
-            candles = fetch_yahoo_m15(asset.yahoo_symbol, range_period=range_period)
+            candles = fetch_yahoo(asset.yahoo_symbol, timeframe, range_period=range_period)
             return candles, f"Yahoo ({asset.yahoo_symbol})"
         except MarketDataError as exc:
             errors.append(str(exc))
 
     if asset.kraken_pair:
         try:
-            candles = fetch_kraken_m15(asset.kraken_pair)
+            candles = fetch_kraken(asset.kraken_pair, timeframe)
             return candles, f"Kraken ({asset.kraken_pair})"
         except MarketDataError as exc:
             errors.append(str(exc))
 
     try:
         time.sleep(0.4)
-        candles = fetch_yahoo_m15(asset.yahoo_symbol, range_period=range_period)
+        candles = fetch_yahoo(asset.yahoo_symbol, timeframe, range_period=range_period)
         return candles, f"Yahoo ({asset.yahoo_symbol})"
     except MarketDataError as exc:
         errors.append(str(exc))

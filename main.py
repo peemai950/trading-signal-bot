@@ -24,9 +24,9 @@ from bot.notifier import (
 from bot.strategy import MarketAnalysis, TradeSignal, analyze_m15
 
 
-def _print_status_table(analyses: List[MarketAnalysis], min_score: int) -> None:
+def _print_status_table(analyses: List[MarketAnalysis], min_score: int, timeframe: str) -> None:
     now_str = datetime.now(tz=BANGKOK_TZ).strftime("%Y-%m-%d %H:%M น.")
-    print(f"\n📊 สรุปสถานะตลาด M15 ล่าสุด ({now_str}) | เกณฑ์แจ้งเตือน >= {min_score} คะแนน")
+    print(f"\n📊 สรุปสถานะตลาด {timeframe} ล่าสุด ({now_str}) | เกณฑ์แจ้งเตือน >= {min_score} คะแนน")
     print("=" * 84)
     print(f"{'Symbol':<10} {'Price':>11} {'Trend':<10} {'RSI':>6} {'Score':>7}  {'Signal / Status'}")
     print("-" * 84)
@@ -41,13 +41,13 @@ def _print_status_table(analyses: List[MarketAnalysis], min_score: int) -> None:
     print("=" * 84)
 
 
-def cmd_test_telegram(token: str, chat_id: str) -> int:
+def cmd_test_telegram(token: str, chat_id: str, timeframe: str) -> int:
     """Send a realistic sample signal to verify Telegram credentials."""
     sample = TradeSignal(
         symbol="XAUUSD",
         display_name="XAUUSD (GOLD) [TEST]",
         direction="BUY",
-        timeframe="M15",
+        timeframe=timeframe,
         price=3550.00,
         entry_start=3550.00,
         entry_end=3546.50,
@@ -62,7 +62,7 @@ def cmd_test_telegram(token: str, chat_id: str) -> int:
         source="Test Message",
         reasons=[
             "ทดสอบการเชื่อมต่อ Telegram Bot สำเร็จ!",
-            "บอทพร้อมสแกนกราฟ M15 อัตโนมัติทุก 15 นาที",
+            f"บอทพร้อมสแกนกราฟ {timeframe} อัตโนมัติ",
         ],
     )
     msg = format_signal_message(sample)
@@ -71,9 +71,16 @@ def cmd_test_telegram(token: str, chat_id: str) -> int:
     return 0
 
 
-def cmd_backtest(symbols: List[str], twelvedata_key: str, min_score: int, range_period: str) -> int:
-    """Run historical backtest on recent M15 candles."""
-    print(f"\n🧪 กำลังทดสอบย้อนหลัง (Backtest M15 | ช่วง {range_period} | เกณฑ์ >= {min_score} คะแนน)...")
+def cmd_backtest(
+    symbols: List[str],
+    twelvedata_key: str,
+    timeframe: str,
+    min_score: int,
+    range_period: str,
+) -> int:
+    """Run historical backtest on recent candles."""
+    cooldown_bars = 6 if timeframe == "M5" else 4
+    print(f"\n🧪 กำลังทดสอบย้อนหลัง (Backtest {timeframe} | ช่วง {range_period} | เกณฑ์ >= {min_score} คะแนน)...")
     print("=" * 86)
     print(
         f"{'Symbol':<10} {'Bars':>6} {'Signals':>8} {'TP1 Win':>8} {'TP2 Win':>8} "
@@ -89,12 +96,16 @@ def cmd_backtest(symbols: List[str], twelvedata_key: str, min_score: int, range_
     for code in symbols:
         asset = DEFAULT_ASSETS[code]
         try:
-            candles, source = fetch_candles(asset, twelvedata_key, range_period=range_period)
+            candles, source = fetch_candles(
+                asset, twelvedata_key, timeframe=timeframe, range_period=range_period
+            )
         except MarketDataError as exc:
             print(f"{code:<10} ERROR: {exc}")
             continue
 
-        res = run_backtest(asset, candles, source, min_score=min_score)
+        res = run_backtest(
+            asset, candles, source, min_score=min_score, cooldown_bars=cooldown_bars
+        )
         total_sigs += res.total_signals
         total_tp1 += res.tp1_wins
         total_sl += res.sl_losses
@@ -122,7 +133,7 @@ def cmd_scan(
     status_only: bool,
     send_status_telegram: bool,
 ) -> int:
-    """Scan all watched symbols on M15 and alert Telegram on qualifying signals."""
+    """Scan all watched symbols on configured timeframe and alert Telegram on qualifying signals."""
     settings = load_settings(dry_run_override=dry_run)
     state = load_state(settings.state_file)
     analyses: List[MarketAnalysis] = []
@@ -131,7 +142,12 @@ def cmd_scan(
     for code in settings.symbols:
         asset = DEFAULT_ASSETS[code]
         try:
-            candles, source = fetch_candles(asset, settings.twelvedata_api_key, range_period="5d")
+            candles, source = fetch_candles(
+                asset,
+                settings.twelvedata_api_key,
+                timeframe=settings.timeframe,
+                range_period="5d",
+            )
         except MarketDataError as exc:
             print(f"⚠️ [{code}] ดึงข้อมูลราคาไม่สำเร็จ: {exc}", file=sys.stderr)
             continue
@@ -175,10 +191,10 @@ def cmd_scan(
             sent_count += 1
             print(f"✅ [{code}] ส่งสัญญาณ {sig.direction} (Score {sig.score}) เข้า Telegram แล้ว")
 
-    _print_status_table(analyses, settings.min_score)
+    _print_status_table(analyses, settings.min_score, settings.timeframe)
 
     if send_status_telegram and analyses:
-        lines = ["📊 <b>สรุปสถานะตลาด M15 ปัจจุบัน</b>"]
+        lines = [f"📊 <b>สรุปสถานะตลาด {settings.timeframe} ปัจจุบัน</b>"]
         for a in analyses:
             icon = "🟢" if a.trend == "UPTREND" else ("🔴" if a.trend == "DOWNTREND" else "⚪")
             lines.append(
@@ -202,7 +218,7 @@ def cmd_scan(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M15 Trading Signal Bot for Telegram")
+    parser = argparse.ArgumentParser(description="M5/M15 Trading Signal Bot for Telegram")
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -221,12 +237,12 @@ def main() -> int:
     parser.add_argument(
         "--backtest",
         action="store_true",
-        help="ทดสอบกลยุทธ์ย้อนหลังบนข้อมูล M15 ล่าสุด",
+        help="ทดสอบกลยุทธ์ย้อนหลังบนข้อมูลล่าสุด",
     )
     parser.add_argument(
         "--range",
         default="1mo",
-        help="ช่วงเวลาย้อนหลังสำหรับ --backtest (เช่น 5d, 1mo, 60d — Yahoo รองรับ M15 สูงสุด 60d)",
+        help="ช่วงเวลาย้อนหลังสำหรับ --backtest (เช่น 5d, 1mo, 60d)",
     )
     parser.add_argument(
         "--test-telegram",
@@ -238,11 +254,14 @@ def main() -> int:
     settings = load_settings(dry_run_override=args.dry_run)
 
     if args.test_telegram:
-        return cmd_test_telegram(settings.telegram_bot_token, settings.telegram_chat_id)
+        return cmd_test_telegram(
+            settings.telegram_bot_token, settings.telegram_chat_id, settings.timeframe
+        )
     if args.backtest:
         return cmd_backtest(
             settings.symbols,
             settings.twelvedata_api_key,
+            settings.timeframe,
             settings.min_score,
             args.range,
         )
