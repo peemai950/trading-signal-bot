@@ -9,9 +9,10 @@ on:
       mode:
         description: 'เลือกโหมดการทำงาน'
         required: true
-        default: '5h-live'
+        default: '4h-live'
         type: choice
         options:
+          - 4h-live
           - 5h-live
           - m5-loop
           - scan
@@ -67,6 +68,14 @@ jobs:
               echo "=== M5 Scan Round $round/3 ($(date -u '+%H:%M:%S UTC')) ==="
               python3 main.py || true
               if [ "$round" -lt 3 ]; then
+                sleep 300
+              fi
+            done
+          elif [ "$MODE" = "4h-live" ]; then
+            for round in $(seq 1 48); do
+              echo "=== M5 4h-Live Round $round/48 ($(date -u '+%H:%M:%S UTC')) ==="
+              python3 main.py || true
+              if [ "$round" -lt 48 ]; then
                 sleep 300
               fi
             done
