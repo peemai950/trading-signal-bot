@@ -2,8 +2,8 @@ name: M5 Trading Signal Bot
 
 on:
   schedule:
-    # รันอัตโนมัติหลังแท่ง M5 ปิด 1 นาที (:01, :06, :11, ..., :56) หลบช่วงพีค
-    - cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *'
+    # ตัวตั้งเวลาสำรองของ GitHub (หลบช่วงพีค)
+    - cron: '1,16,31,46 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -13,14 +13,19 @@ on:
         type: choice
         options:
           - scan
+          - m5-loop
           - test-telegram
           - send-status
           - backtest
 
+concurrency:
+  group: m5-trading-bot
+  cancel-in-progress: false
+
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 14
 
     steps:
       - name: Checkout repository
@@ -56,6 +61,14 @@ jobs:
             python3 main.py --send-status
           elif [ "$MODE" = "backtest" ]; then
             python3 main.py --backtest --range 1mo
+          elif [ "$MODE" = "m5-loop" ]; then
+            for round in 1 2 3; do
+              echo "=== M5 Scan Round $round/3 ($(date -u '+%H:%M:%S UTC')) ==="
+              python3 main.py || true
+              if [ "$round" -lt 3 ]; then
+                sleep 300
+              fi
+            done
           else
             python3 main.py
           fi
