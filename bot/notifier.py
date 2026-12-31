@@ -21,7 +21,7 @@ def _fmt(val: float, decimals: int) -> str:
 
 THAI_ASSET_NAMES = {
     "XAUUSD": "ทองคำ XAUUSD",
-    "USTEC": "แนสแด็ก USTEC (US100)",
+    "USTEC": "แนสแด็ก NAS100ft.",
     "BTCUSD": "บิตคอยน์ BTCUSD",
     "ETHUSD": "อีเธอเรียม ETHUSD",
     "GBPUSD": "GBPUSD",
