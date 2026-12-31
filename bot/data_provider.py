@@ -96,15 +96,16 @@ def fetch_kraken(pair: str, timeframe: str = "M5") -> List[Candle]:
     return _drop_forming_candle(candles, spec.minutes)
 
 
-def fetch_yahoo(symbol: str, timeframe: str = "M5", range_period: str = "5d") -> List[Candle]:
+def fetch_yahoo(symbol: str, timeframe: str = "M5", range_period: str = "7d") -> List[Candle]:
     """Fetch candles from Yahoo Finance chart API (free, supports up to 60d)."""
     spec = get_timeframe_spec(timeframe)
     encoded = urllib.parse.quote(symbol, safe="")
+    effective_range = "7d" if range_period == "5d" and symbol.endswith("=F") else range_period
     last_err: Optional[Exception] = None
     for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
         url = (
             f"https://{host}/v8/finance/chart/{encoded}"
-            f"?interval={spec.yahoo_interval}&range={range_period}"
+            f"?interval={spec.yahoo_interval}&range={effective_range}&includePrePost=true"
         )
         try:
             payload = _http_get_json(url, retries=1)

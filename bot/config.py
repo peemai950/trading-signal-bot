@@ -26,7 +26,7 @@ TIMEFRAME_SPECS: Dict[str, TimeframeSpec] = {
         kraken_interval=5,
         yahoo_interval="5m",
         twelvedata_interval="5min",
-        default_range="5d",
+        default_range="7d",
     ),
     "M15": TimeframeSpec(
         name="M15",
@@ -34,7 +34,7 @@ TIMEFRAME_SPECS: Dict[str, TimeframeSpec] = {
         kraken_interval=15,
         yahoo_interval="15m",
         twelvedata_interval="15min",
-        default_range="5d",
+        default_range="7d",
     ),
     "H1": TimeframeSpec(
         name="H1",
@@ -60,7 +60,7 @@ class AssetConfig:
     category: str
 
 
-# Watchlist definitions (Gold + major FX & Crypto pairs)
+# Watchlist definitions (Gold + Index + major FX & Crypto pairs)
 DEFAULT_ASSETS: Dict[str, AssetConfig] = {
     "XAUUSD": AssetConfig(
         code="XAUUSD",
@@ -70,6 +70,15 @@ DEFAULT_ASSETS: Dict[str, AssetConfig] = {
         twelvedata_symbol="XAU/USD",
         decimals=2,
         category="Gold",
+    ),
+    "USTEC": AssetConfig(
+        code="USTEC",
+        display_name="USTEC (US100)",
+        kraken_pair="",
+        yahoo_symbol="NQ=F",
+        twelvedata_symbol="NDX",
+        decimals=2,
+        category="Index",
     ),
     "EURUSD": AssetConfig(
         code="EURUSD",
@@ -144,11 +153,11 @@ def load_settings(dry_run_override: bool = False) -> BotSettings:
     raw_tf = os.getenv("TIMEFRAME", "M5").strip().upper()
     timeframe = raw_tf if raw_tf in TIMEFRAME_SPECS else "M5"
 
-    raw_symbols = os.getenv("WATCHLIST", "XAUUSD,BTCUSD").strip()
+    raw_symbols = os.getenv("WATCHLIST", "XAUUSD,BTCUSD,USTEC").strip()
     symbols = [s.strip().upper() for s in raw_symbols.split(",") if s.strip()]
     valid_symbols = [s for s in symbols if s in DEFAULT_ASSETS]
     if not valid_symbols:
-        valid_symbols = ["XAUUSD", "BTCUSD"]
+        valid_symbols = ["XAUUSD", "BTCUSD", "USTEC"]
 
     default_cooldown = "30" if timeframe == "M5" else "60"
 

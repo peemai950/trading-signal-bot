@@ -52,7 +52,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           TIMEFRAME: ${{ vars.TIMEFRAME || 'M5' }}
-          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,BTCUSD' }}
+          WATCHLIST: ${{ vars.WATCHLIST || 'XAUUSD,BTCUSD,USTEC' }}
           MIN_SCORE: ${{ vars.MIN_SCORE || '85' }}
           COOLDOWN_MINUTES: ${{ vars.COOLDOWN_MINUTES || '30' }}
         run: |
